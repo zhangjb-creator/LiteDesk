@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>LiteDesk 界面展示（HTML 模拟）</title>
+<style>
+  :root { --ink:#eef4ff; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; overflow:hidden; font-family:"Microsoft YaHei UI","Segoe UI",sans-serif; }
+  body {
+    background:#0a1a3a; color:#fff;
+    --box-bg: rgba(12,16,22,.42); --box-bd: rgba(255,255,255,.40); --title:#fff;
+    --accent:#5AD8FF; --blur:14px;
+  }
+  /* 干净的星空雪山背景（纯 CSS/SVG，示意用，非任何真实桌面） */
+  .sky { position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(900px 500px at 70% 30%, rgba(90,170,255,.28), transparent 60%),
+      radial-gradient(700px 500px at 20% 70%, rgba(40,220,200,.18), transparent 60%),
+      linear-gradient(180deg, #07142e 0%, #0d2a55 40%, #16457a 68%, #0c203f 100%);
+  }
+  .sky svg { position:absolute; inset:0; width:100%; height:100%; }
+  .moon { position:absolute; right:16%; top:12%; width:130px; height:130px; border-radius:50%;
+    background: radial-gradient(circle at 38% 36%, #fff, #dbe9ff 55%, #9fc0ee 100%);
+    box-shadow: 0 0 70px 24px rgba(170,205,255,.35); }
+
+  /* 主题变量（与 src/Theme.cs 14 套一致） */
+  [data-theme="clear-dark"] { --box-bg:rgba(12,16,22,.42); --box-bd:rgba(255,255,255,.40); --title:#fff;    --accent:#5AD8FF; --blur:14px; }
+  [data-theme="frost"]      { --box-bg:rgba(250,252,255,.25);--box-bd:rgba(250,252,255,.44);--title:#fff;    --accent:#5AD8FF; --blur:14px; }
+  [data-theme="frost-black"]{ --box-bg:rgba(8,9,12,.46);  --box-bd:rgba(255,255,255,.24); --title:#fff;    --accent:#5AD8FF; --blur:22px; }
+  [data-theme="night"]      { --box-bg:rgba(0,0,0,.52);   --box-bd:rgba(255,255,255,.20); --title:#fff;    --accent:#5AD8FF; --blur:14px; }
+  [data-theme="amber"]      { --box-bg:rgba(20,14,6,.40); --box-bd:rgba(255,178,72,.67);  --title:#fff;    --accent:#FFB248; --blur:14px; }
+  [data-theme="crystal"]    { --box-bg:rgba(255,255,255,.10); --box-bd:rgba(255,255,255,.62); --title:#fff; --accent:#9AD8FF; --blur:9px; }
+  [data-theme="ghost"]      { --box-bg:rgba(255,255,255,.05); --box-bd:rgba(255,255,255,.20); --title:#fff; --accent:#C7D2FE; --blur:6px; }
+  [data-theme="mist"]       { --box-bg:rgba(238,246,255,.24); --box-bd:rgba(255,255,255,.80); --title:#fff; --accent:#FFFFFF; --blur:20px; }
+  [data-theme="sakura"]     { --box-bg:rgba(255,214,230,.20); --box-bd:rgba(255,159,198,.88); --title:#fff; --accent:#FF7FB6; --blur:16px; }
+  [data-theme="mint-coral"] { --box-bg:rgba(10,40,36,.24);   --box-bd:rgba(111,240,208,.88); --title:#F4FFFB; --accent:#FF8F6B; --blur:14px; }
+  [data-theme="violet-cyan"]{ --box-bg:rgba(30,18,64,.26);   --box-bd:rgba(179,156,255,.88); --title:#F5F0FF; --accent:#5EE6FF; --blur:16px; }
+  [data-theme="amber-glass"]{ --box-bg:rgba(48,30,10,.18);   --box-bd:rgba(255,182,92,.78);  --title:#FFF4E2; --accent:#FFB65C; --blur:14px; }
+  [data-theme="aurora-gold"]{ --box-bg:rgba(8,38,48,.24);    --box-bd:rgba(91,227,220,.84);  --title:#F0FFFD; --accent:#FFD166; --blur:16px; }
+  [data-theme="ocean-dusk"] { --box-bg:rgba(10,26,58,.26);   --box-bd:rgba(127,178,255,.84); --title:#EAF2FF; --accent:#FFB86B; --blur:16px; }
+
+  .scene { position:relative; z-index:1; width:1600px; height:900px; transform-origin: top left; }
+
+  /* 格子 */
+  .box { position:absolute; border-radius:24px; border:1.5px solid var(--box-bd);
+    background: linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 42%), var(--box-bg);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.25); backdrop-filter: blur(var(--blur)) saturate(1.25);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.10), 0 18px 44px -20px rgba(0,0,0,.55);
+    overflow:hidden; }
+  .box::after { content:""; position:absolute; inset:2px; border-radius:22px;
+    border:1px solid rgba(255,255,255,.14); pointer-events:none; }
+  .box.sel { outline:2px solid var(--accent); outline-offset:3px; }
+  .box.collapsed { height:44px !important; }
+  .box.collapsed .grid, .box.collapsed .hint { display:none; }
+  .title { height:44px; display:flex; align-items:center; gap:8px; padding:0 8px 0 12px; position:relative; }
+  .title::after { content:""; position:absolute; left:12px; right:12px; bottom:0; height:1px;
+    background:linear-gradient(90deg, rgba(255,255,255,.16), rgba(255,255,255,0)); }
+  .tt { font-size:12px; font-weight:600; color:var(--title); text-shadow:0 1px 2px rgba(0,0,0,.25); flex:1 1 auto;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .count { flex:0 0 auto; font-size:10.5px; padding:1px 7px; border-radius:999px;
+    background:rgba(255,255,255,.12); color:var(--title); }
+  .chev { flex:0 0 auto; width:28px; height:28px; border-radius:9px; border:1px solid rgba(255,255,255,.22);
+    background:rgba(255,255,255,.10); display:grid; place-items:center; color:var(--title); }
+  .chev svg { width:13px; height:13px; }
+  .box.collapsed .chev svg { transform: rotate(-90deg); }
+  .meta { font-size:11px; opacity:.72; color:var(--title); margin-right:4px; }
+  .grid { position:absolute; left:12px; right:12px; top:48px; bottom:8px;
+    display:grid; grid-template-columns: repeat(4, 1fr); gap:4px; align-content:start; }
+  .it { display:flex; flex-direction:column; align-items:center; gap:5px; padding-top:6px; }
+  .ic { width:44px; height:44px; border-radius:10px; display:grid; place-items:center; }
+  .ic.folder { background:transparent; }
+  .ic.folder svg { width:40px; height:40px; }
+  .ic.app { font-size:13px; font-weight:700; color:#fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+  .ic.pdf { background:linear-gradient(160deg,#ff7a6b,#e5453a); }
+  .lbl { font-size:11px; line-height:1.25; color:var(--title); text-shadow:0 1px 2px rgba(0,0,0,.30);
+    text-align:center; max-width:86px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .hint { position:absolute; left:0; right:0; bottom:22px; text-align:center; font-size:11px; opacity:.55; color:var(--title); }
+  .scroll { position:absolute; right:6px; top:52px; bottom:10px; width:6px; border-radius:3px; background:rgba(255,255,255,.10); }
+  .scroll i { position:absolute; left:0; top:0; width:6px; height:46px; border-radius:3px; background:var(--accent); opacity:.85; }
+  .selbar { position:absolute; display:flex; gap:2px; padding:5px 6px; border-radius:13px;
+    background:rgba(16,18,24,.82); border:1px solid rgba(255,255,255,.14); color:#fff; font-size:11px;
+    box-shadow:0 10px 24px rgba(0,0,0,.35); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .selbar span { padding:3px 8px; border-radius:8px; white-space:nowrap; }
+  .selbar b { color:var(--accent); font-weight:600; }
+
+  /* 参考线 */
+  .guide { position:absolute; background:#3DDCFF; box-shadow:0 0 10px rgba(61,220,255,.8); z-index:5; }
+  .gtag { position:absolute; z-index:6; background:#0e1a2b; border:1px solid rgba(61,220,255,.5); color:#bfe9ff;
+    font-size:10.5px; padding:2px 8px; border-radius:999px; }
+
+  /* 右键菜单 */
+  .ctx { position:absolute; z-index:20; width:218px; background:rgba(18,20,26,.96); border:1px solid rgba(255,255,255,.14);
+    border-radius:12px; padding:6px; color:#f2f4f8; font-size:11.5px; box-shadow:0 24px 60px rgba(0,0,0,.55);
+    -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  .ctx .mi { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; position:relative; }
+  .ctx .mi.hov { background:rgba(255,255,255,.10); }
+  .ctx .mi.dis { opacity:.35; }
+  .ctx .mi .k { margin-left:auto; font-size:10px; opacity:.42; }
+  .ctx .mi .arr { margin-left:auto; font-size:10px; opacity:.55; }
+  .ctx .dot { width:6px; height:6px; border-radius:2px; flex:0 0 auto; }
+  .ctx hr { border:none; border-top:1px solid rgba(255,255,255,.09); margin:4px 6px; }
+  .sub { position:absolute; z-index:21; min-width:200px; background:rgba(18,20,26,.97); border:1px solid rgba(255,255,255,.14);
+    border-radius:12px; padding:6px; color:#f2f4f8; font-size:11.5px; box-shadow:0 24px 60px rgba(0,0,0,.55); }
+  .sub .mi { display:flex; align-items:center; gap:9px; padding:6px 8px; border-radius:8px; position:relative; }
+  .sub .mi.hov { background:rgba(255,255,255,.10); }
+  .sw { width:12px; height:12px; border-radius:4px; border:1px solid rgba(255,255,255,.5); flex:0 0 auto; }
+  .sub .ck { margin-left:auto; color:#7cf0b0; }
+
+  /* 主题画廊 */
+  .gallery { position:relative; z-index:1; padding:26px 34px; }
+  .gallery h1 { margin:0 0 6px; font-size:22px; font-weight:700; letter-spacing:.3px; }
+  .gallery p.subtitle { margin:0 0 18px; font-size:12.5px; color:rgba(255,255,255,.72); }
+  .gtabs { display:flex; gap:8px; margin-bottom:14px; font-size:12px; }
+  .gtabs span { padding:4px 12px; border-radius:999px; border:1px solid rgba(255,255,255,.18); background:rgba(255,255,255,.06); }
+  .gtabs span.on { background:rgba(90,216,255,.18); border-color:rgba(90,216,255,.65); color:#bfe9ff; }
+  .gcards { display:grid; grid-template-columns:repeat(4, 1fr); gap:14px; }
+  .gcard { border-radius:16px; border:1px solid rgba(255,255,255,.14); background:rgba(10,14,24,.45); padding:12px; }
+  .gcard .cap { display:flex; align-items:baseline; gap:8px; margin-bottom:10px; }
+  .gcard .cap b { font-size:13.5px; font-weight:600; }
+  .gcard .cap code { font-size:10.5px; color:rgba(255,255,255,.55); }
+  .gcard .cap .chip { margin-left:auto; width:12px; height:12px; border-radius:4px; border:1px solid rgba(255,255,255,.35); }
+  .mini { position:relative; height:132px; border-radius:16px; border:1.5px solid var(--box-bd); overflow:hidden;
+    background: linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 44%), var(--box-bg);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(1.25); backdrop-filter: blur(var(--blur)) saturate(1.25);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12); }
+  .mini .mt { display:flex; align-items:center; gap:7px; height:34px; padding:0 10px; color:var(--title);
+    font-size:11.5px; font-weight:600; text-shadow:0 1px 2px rgba(0,0,0,.3); }
+  .mini .mt .c { margin-left:auto; width:20px; height:20px; border-radius:7px; border:1px solid rgba(255,255,255,.22);
+    display:grid; place-items:center; font-size:9px; }
+  .mini .mrow { display:flex; gap:9px; padding:2px 12px; }
+  .mini .mi2 { width:26px; height:26px; border-radius:8px; display:grid; place-items:center; font-size:9px; font-weight:700; color:#fff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
+  .glegend { margin-top:16px; font-size:11.5px; color:rgba(255,255,255,.62); line-height:1.7; }
+  .glegend b { color:rgba(255,255,255,.85); font-weight:600; }
+</style>
+</head>
+<body data-theme="clear-dark">
+<div class="sky">
+  <svg viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="m1" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2a5d9a" stop-opacity=".75"/><stop offset="1" stop-color="#0b1e3d" stop-opacity=".95"/>
+      </linearGradient>
+      <linearGradient id="m2" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#1c4478" stop-opacity=".85"/><stop offset="1" stop-color="#07152e"/>
+      </linearGradient>
+    </defs>
+    <g fill="#cfe4ff" opacity=".7">
+      <circle cx="180" cy="120" r="1.2"/><circle cx="320" cy="80" r="1"/><circle cx="470" cy="150" r="1.4"/>
+      <circle cx="640" cy="70" r="1"/><circle cx="810" cy="130" r="1.2"/><circle cx="1010" cy="90" r="1.3"/>
+      <circle cx="1180" cy="170" r="1"/><circle cx="1380" cy="80" r="1.5"/><circle cx="1500" cy="210" r="1"/>
+      <circle cx="90" cy="260" r="1"/><circle cx="700" cy="240" r="1"/><circle cx="930" cy="300" r="1.2"/>
+      <circle cx="1260" cy="320" r="1"/><circle cx="1490" cy="380" r="1.1"/><circle cx="230" cy="360" r="1"/>
+    </g>
+    <path d="M0 700 L180 560 L330 650 L520 500 L700 640 L880 540 L1060 660 L1250 560 L1420 650 L1600 580 L1600 900 L0 900 Z" fill="url(#m1)"/>
+    <path d="M0 800 L200 690 L420 780 L610 670 L820 790 L1010 690 L1230 800 L1420 700 L1600 780 L1600 900 L0 900 Z" fill="url(#m2)"/>
+  </svg>
+  <div class="moon"></div>
+</div>
+<div id="stage"></div>
+
+<script>
+const CSS = {
+  'clear-dark':  {zh:'通透深色',  en:'clear-dark',  sw:'#5AD8FF'},
+  'frost':       {zh:'磨砂白',    en:'frost',       sw:'#FFFFFF'},
+  'frost-black': {zh:'磨砂黑',    en:'frost-black', sw:'#9AA4B2'},
+  'night':       {zh:'夜间黑',    en:'night',       sw:'#0B1220'},
+  'amber':       {zh:'琥珀描边',  en:'amber',       sw:'#FFB248'},
+  'crystal':     {zh:'清透镜',    en:'crystal',     sw:'#BFE9FF'},
+  'ghost':       {zh:'极简幽灵',  en:'ghost',       sw:'#C7D2FE'},
+  'mist':        {zh:'晨雾白',    en:'mist',        sw:'#EAF3FF'},
+  'sakura':      {zh:'樱花透粉',  en:'sakura',      sw:'#FF9FC6'},
+  'mint-coral':  {zh:'薄荷撞橘',  en:'mint-coral',  sw:'#6FF0D0'},
+  'violet-cyan': {zh:'紫青霓虹',  en:'violet-cyan', sw:'#B39CFF'},
+  'amber-glass': {zh:'琥珀透光',  en:'amber-glass', sw:'#FFB65C'},
+  'aurora-gold': {zh:'极光青金',  en:'aurora-gold', sw:'#5BE3DC'},
+  'ocean-dusk':  {zh:'深海暮蓝',  en:'ocean-dusk',  sw:'#7FB2FF'}
+};
+const Q = new URLSearchParams(location.search);
+const FOLDER = '<svg viewBox="0 0 48 48"><path d="M6 13a4 4 0 0 1 4-4h9l4 5h15a4 4 0 0 1 4 4v17a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V13z" fill="#F7C948"/><path d="M6 18h36v17a4 4 0 0 1-4 4H10a4 4 0 0 1-4-4V18z" fill="#FFD764"/></svg>';
+const CHEV = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="4,6 8,10 12,6"/></svg>';
+
+function itemHtml(it) {
+  if (it.kind === 'folder') return `<div class="it"><div class="ic folder">${FOLDER}</div><div class="lbl">${it.name}</div></div>`;
+  return `<div class="it"><div class="ic app ${it.kind}" style="background:${it.bg}">${it.tag}</div><div class="lbl">${it.name}</div></div>`;
+}
+
+function boxHtml(b) {
+  const cls = 'box' + (b.sel ? ' sel' : '') + (b.collapsed ? ' collapsed' : '');
+  let inner = '';
+  if (b.collapsed) {
+    inner = `<div class="title"><span class="tt">${b.title}</span><span class="meta">已收起 · ${b.n} 项</span><span class="chev">${CHEV}</span></div>`;
+  } else {
+    inner = `<div class="title"><span class="tt">${b.title}</span><span class="count">${b.n}</span><span class="chev">${CHEV}</span></div>`;
+    if (b.items) inner += `<div class="grid">${b.items.map(itemHtml).join('')}</div>`;
+    if (b.empty) inner += `<div class="hint">${b.empty}</div>`;
+    if (b.scroll) inner += `<div class="scroll"><i></i></div>`;
+  }
+  return `<div class="${cls}" style="left:${b.x}px;top:${b.y}px;width:${b.w}px;height:${b.h}px">${inner}</div>`;
+}
+
+function menuHtml(top) {
+  const mi = (dot, color, text, extra='') => `<div class="mi"><span class="dot" style="background:${color}"></span><span>${text}</span>${extra}</div>`;
+  let h = `<div class="ctx" style="left:${top.x}px;top:${top.y}px">`;
+  h += mi(1,'#9fb4cc','重命名格子','<span class="k">F2</span>');
+  h += mi(1,'#7cf0b0','新建格子');
+  h += mi(1,'#ffd166','解散该格子','<span class="k">Del</span>');
+  h += '<hr>';
+  h += mi(1,'#b39cff','收起该格子');
+  h += mi(1,'#5ad8ff','清空格内文件');
+  h += mi(1,'#6ff0d0','边角：圆角','<span class="arr">▸</span>');
+  h += mi(1,'#ff8f6b','边框颜色：跟随主题','<span class="arr">▸</span>');
+  h += mi(1,'#ff9fc6','主题：'+CSS[Q.get('theme')||'clear-dark'].zh,'<span class="arr">▸</span>');
+  h += '<hr>';
+  h += mi(1,'#7cf0b0','一键桌面整理');
+  h += mi(1,'#9fb4cc','备份布局');
+  h += mi(1,'#9fb4cc','还原布局');
+  h += '<hr>';
+  h += mi(1,'#9fb4cc','更多（托盘菜单）');
+  h += '</div>';
+  if (top.sub === 'border') {
+    const cols = [['跟随主题',''],['冷白','#E6EDF7'],['琥珀','#FFB248'],['青蓝','#5AD8FF'],['薄雾紫','#B39DFF'],['樱花粉','#FF9EC4'],['薄荷','#5CE6B8'],['玫红','#FF6B8A']];
+    h += `<div class="sub" style="left:${top.x+224}px;top:${top.y+150}px">` + cols.map((c,i)=>`<div class="mi"><span class="sw" style="background:${c[1]||'rgba(255,255,255,.12)'}"></span><span>${c[0]}</span>${i===0?'<span class="ck">✓</span>':''}</div>`).join('') + '</div>';
+  }
+  if (top.sub === 'radius') {
+    h += `<div class="sub" style="left:${top.x+224}px;top:${top.y+156}px">` +
+      `<div class="mi"><span class="sw" style="border-radius:5px"></span><span>圆角</span><span class="ck">✓</span></div>` +
+      `<div class="mi"><span class="sw" style="border-radius:0"></span><span>直角</span></div></div>`;
+  }
+  return h;
+}
+
+function renderScene() {
+  const theme = Q.get('theme') || 'clear-dark';
+  document.body.dataset.theme = theme;
+  const f = [
+    {kind:'folder', name:'示例资料'} , {kind:'folder', name:'项目代码'},
+    {kind:'folder', name:'设计稿'}, {kind:'folder', name:'文档'}
+  ];
+  const apps = [
+    {tag:'浏览器', bg:'linear-gradient(160deg,#5ab8ff,#2f7fe0)'}, {tag:'聊天', bg:'linear-gradient(160deg,#4fd8a8,#1fa77c)'},
+    {tag:'编辑器', bg:'linear-gradient(160deg,#b58cff,#7a5ae6)'}, {tag:'笔记', bg:'linear-gradient(160deg,#ffb36b,#e58a3a)'},
+    {tag:'终端', bg:'linear-gradient(160deg,#4a5568,#222a36)'}, {tag:'设计', bg:'linear-gradient(160deg,#ff8fb1,#e05a86)'},
+    {tag:'音乐', bg:'linear-gradient(160deg,#ffd166,#e0a52f)'}, {tag:'日历', bg:'linear-gradient(160deg,#6fc8ff,#3a93dd)'}
+  ].map(a => ({kind:'app', name:a.tag, tag:a.tag.slice(0,2), bg:a.bg}));
+  const books = [
+    {kind:'pdf', name:'课程讲义.pdf', tag:'PDF'}, {kind:'pdf', name:'实验报告.pdf', tag:'PDF'},
+    {kind:'folder', name:'作业'}, {kind:'folder', name:'复习笔记'}
+  ];
+  const games = [
+    {kind:'app', name:'示例游戏A', tag:'A', bg:'linear-gradient(160deg,#8ea6ff,#5b6fe0)'},
+    {kind:'app', name:'示例游戏B', tag:'B', bg:'linear-gradient(160deg,#ffb86b,#e08a2f)'},
+    {kind:'app', name:'示例游戏C', tag:'C', bg:'linear-gradient(160deg,#6fe0c8,#2f9f8a)'},
+    {kind:'app', name:'平台', tag:'P', bg:'linear-gradient(160deg,#3a4656,#1c242e)'}
+  ];
+  const boxes = [
+    { title:'文件', n:12, x:60, y:70, w:420, h:320, items:f.concat(books), sel: Q.get('select')==='1' },
+    { title:'常用软件', n:8, x:540, y:70, w:420, h:320, items:apps },
+    { title:'学习资料', n:4, x:60, y:420, w:420, h:230, items:books },
+    { title:'游戏', n:4, x:540, y:420, w:420, h:64, collapsed: true }
+  ];
+  let html = boxes.map(boxHtml).join('');
+  if (Q.get('select') === '1') {
+    // 参考线
+    html += `<div class="guide" style="left:480px; top:0; width:2px; height:900px"></div>`;
+    html += `<div class="guide" style="left:0; top:390px; width:1600px; height:2px"></div>`;
+    html += `<div class="gtag" style="left:488px; top:56px">对齐</div>`;
+    html += `<div class="gtag" style="left:468px; top:392px">对齐</div>`;
+    html += `<div class="selbar" style="left:168px; top:364px"><span><b>✎</b> 重命名</span><span><b>▢</b> 边框</span><span>收起</span><span>··· 更多</span></div>`;
+  }
+  if (Q.get('menu') === '1') {
+    html += menuHtml({ x: Q.get('mx')?+Q.get('mx'):540, y: Q.get('my')?+Q.get('my'):180, sub: Q.get('sub')||'' });
+  }
+  document.getElementById('stage').innerHTML = `<div class="scene">${html}</div>`;
+  fit();
+}
+
+function renderGallery() {
+  document.body.dataset.theme = 'clear-dark';
+  const preview = [
+    {tag:'浏览器', bg:'linear-gradient(160deg,#5ab8ff,#2f7fe0)'},
+    {tag:'聊天', bg:'linear-gradient(160deg,#4fd8a8,#1fa77c)'},
+    {tag:'编辑器', bg:'linear-gradient(160deg,#b58cff,#7a5ae6)'},
+    {tag:'笔记', bg:'linear-gradient(160deg,#ffb36b,#e58a3a)'}
+  ];
+  const ids = Object.keys(CSS);
+  const classic = ids.slice(0,5), fresh = ids.slice(5);
+  let html = `<div class="gallery">
+    <h1>LiteDesk · 14 套预设主题</h1>
+    <p class="subtitle">HTML 模拟图：同款背景与图标，只切换主题颜色变量，展示玻璃透底、描边与强调色差异（非真实程序截图）。</p>
+    <div class="gtabs"><span class="on">全部 14 套</span><span>经典 5 套</span><span>透明 / 淡色 / 撞色 9 套</span></div>
+    <div class="gcards">`;
+  for (const id of ids) {
+    const c = CSS[id];
+    html += `<div class="gcard" data-theme="${id}">
+      <div class="cap"><b>${c.zh}</b><code>${c.en}</code><span class="chip" style="background:${c.sw}"></span></div>
+      <div class="mini" data-theme="${id}">
+        <div class="mt"><span>📁 文件</span><span class="c">▾</span></div>
+        <div class="mrow">${preview.map(p=>`<div class="mi2" style="background:${p.bg}">${p.tag.slice(0,2)}</div>`).join('')}</div>
+        <div class="mrow" style="margin-top:8px">${preview.map(p=>`<div class="mi2" style="background:${p.bg}">${p.tag.slice(0,2)}</div>`).join('')}</div>
+      </div>
+    </div>`;
+  }
+  html += `</div>
+    <div class="glegend"><b>经典 5 套：</b>通透深色 / 磨砂白 / 磨砂黑 / 夜间黑 / 琥珀描边　　<b>新增 9 套：</b>清透镜 / 极简幽灵 / 晨雾白 / 樱花透粉 / 薄荷撞橘 / 紫青霓虹 / 琥珀透光 / 极光青金 / 深海暮蓝</div>
+  </div>`;
+  document.getElementById('stage').innerHTML = html;
+  fit();
+}
+
+function fit() {
+  const el = document.getElementById('stage');
+  const target = Q.get('gallery') === '1' ? el : el.querySelector('.scene');
+  if (!target) return;
+  const w = target.scrollWidth || 1600, h = target.scrollHeight || 900;
+  const s = Math.min(innerWidth / w, innerHeight / h);
+  if (Q.get('gallery') === '1') {
+    el.style.width = '1600px'; el.style.height = '900px';
+    el.style.transformOrigin = 'top left';
+    el.style.transform = `scale(${s})`;
+    el.style.width = (innerWidth / s) + 'px'; el.style.height = (innerHeight / s) + 'px';
+    document.body.style.overflow = (h * s > innerHeight) ? 'auto' : 'hidden';
+  } else {
+    const sc = el.querySelector('.scene');
+    sc.style.transform = `scale(${s})`;
+  }
+}
+addEventListener('resize', fit);
+if (Q.get('gallery') === '1') renderGallery(); else renderScene();
+</script>
+</body>
+</html>
